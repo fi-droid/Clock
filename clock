@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speaking Clock & Countdown</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #121212;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            padding: 30px;
+            border-radius: 15px;
+            background: #1e1e1e;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        input, button {
+            padding: 10px;
+            font-size: 16px;
+            margin: 10px;
+            border-radius: 5px;
+            border: none;
+        }
+        button {
+            background: #00adb5;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background: #007880; }
+        .status { color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Speaking Clock & Countdown</h2>
+    
+    <label for="targetTime">Set Target Time:</label>
+    <input type="time" id="targetTime">
+    <button id="startBtn">Start Clock</button>
+    
+    <h1 id="clockDisplay">00:00:00</h1>
+    <h3 id="countdownDisplay">No target set</h3>
+    <p class="status" id="statusTime">Click "Start Clock" to begin.</p>
+</div>
+
+<script>
+    let appInterval = null;
+    let lastSpokenMinute = -1;
+
+    // The Text-to-Speech function
+    function speak(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); // Stop any current speech
+            const utterance = new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    function updateClock() {
+        const now = new Date();
+        const hours = now.getHours();
+        const minutes = now.getMinutes();
+        const seconds = now.getSeconds();
+
+        // 1. Format and display current time
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('clockDisplay').textContent = timeString;
+
+        // 2. Handle Countdown Calculation
+        const targetInput = document.getElementById('targetTime').value;
+        let countdownText = "No target set";
+        let speechCountdown = "";
+
+        if (targetInput) {
+            const [targetHours, targetMinutes] = targetInput.split(':').map(Number);
+            const targetDate = new Date();
+            targetDate.setHours(targetHours, targetMinutes, 0, 0);
+
+            // If target time has already passed today, assume it's for tomorrow
+            if (targetDate < now) {
+                targetDate.setDate(targetDate.getDate() + 1);
+            }
+
+            const diffMs = targetDate - now;
+            const diffMinutes = Math.ceil(diffMs / (1000 * 60));
+
+            if (diffMinutes === 0) {
+                countdownText = "Target reached!";
+                speechCountdown = "You have reached your target time.";
+            } else {
+                countdownText = `${diffMinutes} minute(s) remaining`;
+                speechCountdown = `with ${diffMinutes} minutes remaining.`;
+            }
+            document.getElementById('countdownDisplay').textContent = countdownText;
+        }
+
+        // 3. Speak EVERY MINUTE (when seconds hit 00, or if we haven't spoken this minute yet)
+        if (seconds === 0 && minutes !== lastSpokenMinute) {
+            lastSpokenMinute = minutes;
+            
+            // Format spoken time (e.g., "10:15 PM")
+            const spokenTime = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            
+            // Combine current time and countdown announcement
+            const fullSpeech = `The time is ${spokenTime}. ${speechCountdown}`;
+            speak(fullSpeech);
+            
+            document.getElementById('statusTime').textContent = `Last spoken: ${spokenTime}`;
+        }
+    }
+
+    // Modern browsers block audio/speech until a user clicks something
+    document.getElementById('startBtn').addEventListener('click', () => {
+        speak("Clock activated");
+        document.getElementById('statusTime').textContent = "Clock is running...";
+        
+        // Run updateClock instantly, then check every 1000ms (1 second)
+        updateClock();
+        if(appInterval) clearInterval(appInterval);
+        appInterval = setInterval(updateClock, 1000);
+    });
+</script>
+
+</body>
+</html>
